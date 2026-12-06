@@ -20,10 +20,13 @@
 #include "main.h"
 #include "can.h"
 #include "gpio.h"
+#include "stm32f1xx_hal_gpio.h"
+#include "CAN_receive_configuration.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdio.h>
+#include <stdint.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -55,76 +58,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-//can通信初始化
-void CAN_Initialize(void)
-{
-  HAL_CAN_Start(&hcan);
-  //使能CAN接收中断
-  __HAL_CAN_ENABLE_IT(&hcan, CAN_IT_RX_FIFO0_MSG_PENDING);
-  __HAL_CAN_ENABLE_IT(&hcan, CAN_IT_RX_FIFO1_MSG_PENDING);
-}
 
-//由822行唯一的一个配置函数可知HAL_CAN_ConfigFilter要传一个CAN_FilterTypeDef结构体指针进去和can句柄指针进去，
-// 结构体里面有滤波器编号，滤波器模式，滤波器位宽，滤波器ID，高16位和低16位，滤波器掩码，高16位和低16位，滤波器FIFO分配，滤波器激活状态
-//现在写一个函数来配置滤波器 也就是传数据给CAN_FilterTypeDef结构体 同时开启滤波器
-void CAN_Filter_Mask_Config(CAN_HandleTypeDef *hcan) 
-{
-  CAN_FilterTypeDef can_filter_init_structure;
-
-  // 滤波器配置//
-
-  can_filter_init_structure.FilterBank = 0;
-  // 滤波器模式, 设置ID掩码模式
-  can_filter_init_structure.FilterMode = CAN_FILTERMODE_IDMASK;
-  // 32位滤波模式
-  can_filter_init_structure.FilterScale = CAN_FILTERSCALE_32BIT;
-
-
-  //从机ID配置//  从机的地址是0x560  1010 1100 000
-
-  // ID的高16bit 要接受
-  can_filter_init_structure.FilterIdHigh = 0x100 << 5;
-  // ID的低16bit
-  can_filter_init_structure.FilterIdLow = 0x0000;
-  // 掩码后屏蔽位的高16bit
-  can_filter_init_structure.FilterMaskIdHigh = 0x7FF << 5;
-  // 掩码后屏蔽位的低16bit
-  can_filter_init_structure.FilterMaskIdLow = 0x0000;
-  
-
-  // 滤波器绑定FIFOx, 只能绑定一个
-  can_filter_init_structure.FilterFIFOAssignment = CAN_FILTER_FIFO0;
-  //开启滤波器
-  can_filter_init_structure.FilterActivation = ENABLE;
-
-  HAL_CAN_ConfigFilter(&hcan, &can_filter_init_structure);
-  //(+) HAL_CAN_ConfigFilter            : Configure the CAN reception filters
-  //将配置好的滤波器结构体传给HAL_CAN_ConfigFilter函数配置
-
-}
-
-  CAN_RxHeaderTypeDef rx;     
-  uint8_t data[8];
-  
-  /*HAL_StatusTypeDef的返回值
-  HAL_OK       = 0x00U,
-  HAL_ERROR    = 0x01U,
-  HAL_BUSY     = 0x02U,
-  HAL_TIMEOUT  = 0x03U  */
-  
-void LED_Control(uint8_t data)
-{
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, ((data & 1) == 0) ? GPIO_PIN_SET : GPIO_PIN_RESET);
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, ((data & 2) == 0) ? GPIO_PIN_SET : GPIO_PIN_RESET);
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_2, ((data & 4) == 0) ? GPIO_PIN_SET : GPIO_PIN_RESET);
-}
-
-/*定义一个传值给点灯的函数*/
-void LED_receive()
-{
-  HAL_CAN_GetRxMessage(&hcan, CAN_FILTER_FIFO0, &rx, data);
-  LED_Control(data);
-}
 
 /* USER CODE END 0 */
 
@@ -142,6 +76,8 @@ int main(void)
   /* MCU Configuration--------------------------------------------------------*/
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
+
+
   HAL_Init();
 
   /* USER CODE BEGIN Init */
@@ -159,6 +95,8 @@ int main(void)
   MX_GPIO_Init();
   MX_CAN_Init();
   /* USER CODE BEGIN 2 */
+  CAN_Filter_Mask_Config(&hcan);  //配置滤波器
+  CAN_Initialize();               //CAN初始化
 
   /* USER CODE END 2 */
 
@@ -167,6 +105,7 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
+    
 
     /* USER CODE BEGIN 3 */
   }
